@@ -1,27 +1,19 @@
-# Stage 1: Build
-FROM ruby:3.4-alpine3.21 AS builder
+FROM ruby:3.4-alpine3.25 AS base
+ENV MAILCATCHER_VERSION=0.11.0
 
-# Define environment variables
-ENV MAILCATCHER_VERSION=0.10.0 \
-    BUILD_DEPS="build-base sqlite-dev"
+FROM base AS builder
+RUN apk add --no-cache build-base sqlite-dev \
+    && gem install sqlite3 -v '~> 2.0' --platform=ruby --no-document -- --enable-system-libraries \
+    && gem install mailcatcher -v "${MAILCATCHER_VERSION}" --no-document
 
-# Install build dependencies, install necessary gems, and clean up
-RUN apk add --no-cache $BUILD_DEPS sqlite-libs \
-    && gem install sqlite3 -v '~>2.0' --platform=ruby --no-document \
-    && gem install mailcatcher -v "${MAILCATCHER_VERSION}" --no-document \
-    && apk del $BUILD_DEPS
-
-# Stage 2: Final
-FROM ruby:3.4-alpine3.21
-
-ENV MAILCATCHER_VERSION=0.10.0
+FROM base
 
 LABEL maintainer="ales.langer@yahoo.com" \
       version="${MAILCATCHER_VERSION}" \
-      description="MailCatcher Docker image based on Ruby 3.4 and Alpine 3.21"
+      description="MailCatcher on Ruby and Alpine Linux"
 
 # Install runtime dependencies and create a non-privileged user and group in one RUN command
-RUN apk add --no-cache sqlite-libs curl \
+RUN apk add --no-cache sqlite-libs libstdc++ curl \
     && addgroup -S mailcatcher \
     && adduser -S mailcatcher -G mailcatcher
 
